@@ -19,6 +19,18 @@ The optional LLM narrative is guarded: a validator extracts every number from th
 and rejects the narrative (falling back to a deterministic template) if any number does
 not match an Evidence value (rounding to the digits written is allowed).
 
+## Try it in 60 seconds
+
+```bash
+git clone https://github.com/PrajwalSaggurthi/receipts-solana.git && cd receipts-solana
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+export COINGECKO_API_KEY=your_key COINGECKO_API_PLAN=pro   # plan: pro or demo; SOLANA_RPC_URL optional
+.venv/bin/python -m receipts EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm --md   # WIF; any Solana mint works
+.venv/bin/uvicorn receipts.app:app                                                  # web page: http://127.0.0.1:8000
+```
+
+Without a key the CoinGecko on-chain checks show as `unknown` instead of failing. Demo script: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+
 ## Quickstart
 
 ```bash
