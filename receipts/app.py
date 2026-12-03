@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 
 from .http import Http
+from .validate import InvalidInput
 from .report import Report, build_report
 
 app = FastAPI(title="Receipts")
@@ -54,20 +55,25 @@ def render(rep: Report) -> str:
 
 
 @app.get("/", response_class=HTMLResponse)
-def index(q: str = Query("", max_length=100)) -> str:
+def index(q: str = Query("", max_length=100)) -> HTMLResponse:
     q = q.strip()
     body = ""
     if q:
         try:
             body = render(build_report(q, Http()))
+        except InvalidInput as e:
+            return HTMLResponse(PAGE.format(q=_e(q), body=f'<p role="alert" class="fail">{_e(e)}</p>'),
+                                status_code=400)
         except ValueError as e:
             body = f'<p role="alert" class="fail">{_e(e)}</p>'
-    return PAGE.format(q=_e(q), body=body)
+    return HTMLResponse(PAGE.format(q=_e(q), body=body))
 
 
 @app.get("/api/report")
 def api_report(q: str = Query(..., max_length=100)) -> dict:
     try:
         return build_report(q.strip(), Http()).to_dict()
+    except InvalidInput as e:
+        raise HTTPException(400, str(e))
     except ValueError as e:
         raise HTTPException(422, str(e))

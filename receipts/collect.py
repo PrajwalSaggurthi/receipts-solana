@@ -1,15 +1,15 @@
 """Evidence layer: turn CoinGecko and Solana RPC responses into Evidence records."""
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from typing import Any
 
 from .evidence import Evidence, EvidenceStore, excerpt
-from .http import CoinGecko, Resp, SolanaRpc
+from urllib.parse import quote
 
-MINT_RE = re.compile(r"^[1-9A-HJ-NP-Za-km-z]{32,44}$")
-CG_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,99}$")
+from .http import CoinGecko, Resp, SolanaRpc
+from .validate import InvalidInput, is_mint, validate_coin_id, validate_mint
+
 COIN_PARAMS = {"localization": "false", "tickers": "false", "community_data": "false",
                "developer_data": "false", "sparkline": "false"}
 
@@ -44,18 +44,20 @@ def _get(d: Any, *path: str) -> Any:
 
 def resolve_mint(query: str, cg: CoinGecko, store: EvidenceStore) -> str | None:
     """Accept a mint address or a CoinGecko coin id; return the Solana mint."""
-    if MINT_RE.match(query):
+    if is_mint(query):
         return query
-    if not CG_ID_RE.match(query):
-        raise ValueError("input is neither a Solana mint address nor a CoinGecko coin id")
-    path = f"/coins/{query}"
+    try:
+        validate_coin_id(query)
+    except InvalidInput:
+        raise InvalidInput("input is neither a valid Solana mint address nor a CoinGecko coin id") from None
+    path = f"/coins/{quote(query, safe='')}"
     r = cg.get(path, COIN_PARAMS)
     c = _Call(store, "coingecko", path, COIN_PARAMS, r)
     if not r.ok:
         c.unavailable("coingecko.resolve")
         return None
     mint = _get(r.body, "platforms", "solana")
-    if not mint or not MINT_RE.match(str(mint)):
+    if not mint or not is_mint(str(mint)):
         c.ev("coingecko.resolve.status", "unavailable", "", {"platforms.solana": mint})
         return None
     c.ev("coingecko.resolved_mint", mint, "", {"platforms": {"solana": mint}})
@@ -63,7 +65,8 @@ def resolve_mint(query: str, cg: CoinGecko, store: EvidenceStore) -> str | None:
 
 
 def collect_coingecko(mint: str, cg: CoinGecko, store: EvidenceStore) -> None:
-    path = f"/coins/solana/contract/{mint}"
+    q = quote(validate_mint(mint), safe="")
+    path = f"/coins/solana/contract/{q}"
     r = cg.get(path, COIN_PARAMS)
     c = _Call(store, "coingecko", path, COIN_PARAMS, r)
     if not r.ok:
@@ -83,7 +86,7 @@ def collect_coingecko(mint: str, cg: CoinGecko, store: EvidenceStore) -> None:
             if v is not None:
                 c.ev(key, v, unit, {"market_data." + ".".join(p): v})
 
-    path = f"/onchain/networks/solana/tokens/{mint}"
+    path = f"/onchain/networks/solana/tokens/{q}"
     r = cg.get(path)
     c = _Call(store, "coingecko", path, {}, r)
     if not r.ok:
@@ -99,7 +102,7 @@ def collect_coingecko(mint: str, cg: CoinGecko, store: EvidenceStore) -> None:
             if v is not None:
                 c.ev(key, v, unit, {field_: a.get(field_)})
 
-    path = f"/onchain/networks/solana/tokens/{mint}/pools"
+    path = f"/onchain/networks/solana/tokens/{q}/pools"
     r = cg.get(path)
     c = _Call(store, "coingecko", path, {}, r)
     if not r.ok:
@@ -134,6 +137,7 @@ def collect_coingecko(mint: str, cg: CoinGecko, store: EvidenceStore) -> None:
 
 
 def collect_solana(mint: str, rpc: SolanaRpc, store: EvidenceStore) -> None:
+    validate_mint(mint)
     params = [mint, {"encoding": "jsonParsed"}]
     r = rpc.call("getAccountInfo", params)
     c = _Call(store, "solana-rpc", "getAccountInfo", {"mint": mint, "encoding": "jsonParsed"}, r)
