@@ -29,7 +29,7 @@ def make_http(mint_fixture="rpc_mint_risky.json", failing=(), calls=None):
             name = "cg_contract.json"
         else:
             m = json.loads(req.content)["method"]
-            name = mint_fixture if m == "getAccountInfo" else "rpc_largest.json"
+            name = {"getAccountInfo": mint_fixture, "getMultipleAccounts": "rpc_multiple.json"}.get(m, "rpc_largest.json")
         if any(f in p or f in str(req.content) for f in failing):
             return httpx.Response(401, json={"error": "needs key"})
         return httpx.Response(200, json=load(name))

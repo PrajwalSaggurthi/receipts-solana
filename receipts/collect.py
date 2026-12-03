@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from .curve import is_on_curve
 from .evidence import Evidence, EvidenceStore, excerpt
 from urllib.parse import quote
 
@@ -96,7 +97,7 @@ def collect_coingecko(mint: str, cg: CoinGecko, store: EvidenceStore) -> None:
         for key, field_, unit in [
             ("onchain.price_usd", "price_usd", "usd"),
             ("onchain.fdv_usd", "fdv_usd", "usd"),
-            ("onchain.liquidity_usd", "total_reserve_in_usd", "usd"),
+            ("onchain.liquidity_usd_total", "total_reserve_in_usd", "usd"),
         ]:
             v = _num(a.get(field_))
             if v is not None:
@@ -115,10 +116,20 @@ def collect_coingecko(mint: str, cg: CoinGecko, store: EvidenceStore) -> None:
     top = max(pools, key=lambda p: _num(_get(p, "attributes", "reserve_in_usd")) or 0)
     a = top.get("attributes", {})
     c.ev("pool.name", a.get("name"), "", {"name": a.get("name"), "address": a.get("address")})
-    c.ev("pool.count", len(pools), "pools", {"returned": len(pools)})
+    # One page of pools only (CoinGecko default page size, 20 pools); sums cover exactly these pools.
+    c.ev("pool.count", len(pools), "pools", {"returned": len(pools), "page": 1})
+    liqs = [_num(_get(p, "attributes", "reserve_in_usd")) for p in pools]
+    vols = [_num(_get(p, "attributes", "volume_usd", "h24")) for p in pools]
+    liq_sum = sum(x for x in liqs if x is not None)
+    vol_sum = sum(x for x in vols if x is not None)
+    c.ev("pool.liquidity_usd_sum", liq_sum, "usd", {"reserve_in_usd": [x for x in liqs]})
+    c.ev("pool.volume_24h_usd_sum", vol_sum, "usd", {"volume_usd.h24": [x for x in vols]})
     liq = _num(a.get("reserve_in_usd"))
     if liq is not None:
         c.ev("pool.liquidity_usd", liq, "usd", {"reserve_in_usd": a.get("reserve_in_usd")})
+        if liq_sum > 0:
+            c.ev("pool.top_share_pct", round(liq / liq_sum * 100, 4), "pct",
+                 {"top_reserve_in_usd": liq, "sum_reserve_in_usd": liq_sum})
     vol = _num(_get(a, "volume_usd", "h24"))
     if vol is not None:
         c.ev("pool.volume_24h_usd", vol, "usd", {"volume_usd.h24": _get(a, "volume_usd", "h24")})
@@ -134,6 +145,31 @@ def collect_coingecko(mint: str, cg: CoinGecko, store: EvidenceStore) -> None:
         c.ev("pool.age_days", age, "days", {"pool_created_at": created, "fetched_at": r.fetched_at})
     except ValueError:
         pass
+
+
+def _holder_owners(top: list[dict], supply_raw: int, rpc: SolanaRpc, store: EvidenceStore) -> None:
+    """One getMultipleAccounts call: owner of each top token account; PDA owners (off-curve) are programs."""
+    addrs = [x["address"] for x in top]
+    params = [addrs, {"encoding": "jsonParsed"}]
+    r = rpc.call("getMultipleAccounts", params)
+    c = _Call(store, "solana-rpc", "getMultipleAccounts", {"accounts": addrs, "encoding": "jsonParsed"}, r)
+    if not r.ok:
+        c.unavailable("holders.owners")
+        return
+    vals = (r.body or {}).get("value") or []
+    owners = [_get(v, "data", "parsed", "info", "owner") for v in vals]
+    if len(owners) != len(top) or not all(isinstance(o, str) for o in owners):
+        c.unavailable("holders.owners", "could not read the owner of every top account")
+        return
+    try:
+        flags = [is_on_curve(o) for o in owners]
+    except ValueError:
+        c.unavailable("holders.owners", "owner is not a valid public key")
+        return
+    rows = [{"address": a, "owner": o, "on_curve": f} for a, o, f in zip(addrs, owners, flags)]
+    wallets = sum(int(x["amount"]) for x, f in zip(top, flags) if f)
+    c.ev("holders.top10_share_excl_programs_pct", round(wallets / supply_raw * 100, 4), "pct", rows)
+    c.ev("holders.top10_program_owned_count", flags.count(False), "accounts", rows)
 
 
 def collect_solana(mint: str, rpc: SolanaRpc, store: EvidenceStore) -> None:
@@ -184,6 +220,7 @@ def collect_solana(mint: str, rpc: SolanaRpc, store: EvidenceStore) -> None:
         if top:
             c.ev("holders.top1_share_pct", round(int(top[0]["amount"]) / supply_raw * 100, 4), "pct",
                  {"address": top[0]["address"], "amount": top[0]["amount"]})
+            _holder_owners(top, supply_raw, rpc, store)
     else:
         c.ev("holders.status", "unavailable", "", {"error": "supply unknown, cannot compute share"})
 

@@ -37,18 +37,40 @@ def test_top10():
 
 
 def test_liquidity_fdv_and_fallbacks():
-    f = lambda liq, fdv: C.liquidity_fdv(store(onchain__liquidity_usd=liq, coingecko__fdv_usd=fdv))
-    assert f(5, 1000).status == C.FAIL  # 0.5%
+    f = lambda liq, fdv: C.liquidity_fdv(store(onchain__liquidity_usd_total=liq, coingecko__fdv_usd=fdv))
+    assert f(5, 1000).status == C.FAIL  # 0.5%, tiny liquidity
     assert f(30, 1000).status == C.WARN  # 3%
-    assert f(100, 1000).status == C.PASS
-    c = C.liquidity_fdv(store(pool__liquidity_usd=100, onchain__fdv_usd=1000))
-    assert c.status == C.PASS and c.evidence_keys == ["pool.liquidity_usd", "onchain.fdv_usd"]
-    assert C.liquidity_fdv(store(onchain__liquidity_usd=1)).status == C.UNKNOWN
+    assert f(100, 1000).status == C.PASS  # 10%
+    # large caps: ratio is low but absolute liquidity is meaningful
+    assert f(3_400_000, 1_500_000_000).status == C.WARN  # 0.23%, >= $1M
+    assert f(5_000_000, 1_500_000_000).status == C.PASS  # >= $5M regardless of ratio
+    assert f(999_999, 1_500_000_000).status == C.FAIL
+    c = C.liquidity_fdv(store(pool__liquidity_usd_sum=100, onchain__fdv_usd=1000))
+    assert c.status == C.PASS and c.evidence_keys == ["pool.liquidity_usd_sum", "onchain.fdv_usd"]
+    assert C.liquidity_fdv(store(onchain__liquidity_usd_total=1)).status == C.UNKNOWN
 
 
-def test_volume_liquidity():
-    f = lambda v: C.volume_liquidity(store(coingecko__volume_24h_usd=v, onchain__liquidity_usd=100)).status
-    assert (f(100), f(500), f(2000)) == (C.PASS, C.WARN, C.FAIL)
+def test_volume_liquidity_uses_like_with_like():
+    f = lambda v: C.volume_liquidity(store(pool__volume_24h_usd_sum=v, pool__liquidity_usd_sum=100, pool__count=3))
+    assert (f(100).status, f(500).status, f(2000).status) == (C.PASS, C.WARN, C.FAIL)
+    # CoinGecko's aggregated CEX+DEX volume must not be divided by DEX liquidity
+    c = C.volume_liquidity(store(coingecko__volume_24h_usd=10**9, onchain__liquidity_usd_total=100))
+    assert c.status == C.UNKNOWN
+
+
+def test_top10_label_and_exclusion():
+    c = C.top10_concentration(store(holders__top10_share_pct=60.0))
+    assert "incl. pools/exchanges/vesting" in c.detail and c.status == C.FAIL
+    c = C.top10_concentration(store(holders__top10_share_pct=60.0, holders__top10_share_excl_programs_pct=20.0,
+                                    holders__top10_program_owned_count=4))
+    assert "20.0% excluding 4 program-owned" in c.detail
+    assert c.evidence_keys == ["holders.top10_share_pct", "holders.top10_share_excl_programs_pct"]
+
+
+def test_on_curve():
+    from receipts.curve import is_on_curve
+    assert is_on_curve("6x5SYnLroiN7WYq8NQYU9KHcH4YjpBbwpUfVu3EB7ieH")  # compressed Ed25519 base point
+    assert not is_on_curve("5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1")  # Raydium authority PDA
 
 
 def test_price_divergence():

@@ -15,11 +15,19 @@ def build(query=MINT, **kw):
 def test_evidence_values_and_provenance(risky_store):
     s = risky_store
     assert s.value("coingecko.price_usd") == 0.01
-    assert s.value("onchain.liquidity_usd") == 50000.5
+    assert s.value("onchain.liquidity_usd_total") == 60000.5
     assert s.value("pool.liquidity_usd") == 50000.5  # top pool by liquidity chosen
+    assert s.value("pool.liquidity_usd_sum") == 51000.5
+    assert s.value("pool.volume_24h_usd_sum") == 1_600_000.0
+    assert s.value("pool.count") == 2
+    assert s.value("pool.top_share_pct") == round(50000.5 / 51000.5 * 100, 4)
     assert s.value("pool.age_days") == 3
     assert s.value("mint.supply") == 1_000_000_000
     assert s.value("holders.top10_share_pct") == 62.0
+    assert s.value("holders.top10_share_excl_programs_pct") == 32.0  # Holder0+Holder1 (30%) are PDA-owned
+    assert s.value("holders.top10_program_owned_count") == 2
+    o = s.get("holders.top10_share_excl_programs_pct")
+    assert o.endpoint == "getMultipleAccounts" and '"on_curve":false' in o.raw_excerpt
     assert s.value("mint.authority").startswith("Auth")
     e = s.get("pool.liquidity_usd")
     assert e.source == "coingecko" and e.endpoint.endswith("/pools") and e.fetched_at == NOW
@@ -40,7 +48,7 @@ def test_unavailable_is_evidence_not_invention():
     _, s = build(failing=("/onchain/",))
     assert s.value("coingecko.onchain.status") == "unavailable"
     assert s.value("pool.status") == "unavailable"
-    assert not s.has("onchain.liquidity_usd")
+    assert not s.has("onchain.liquidity_usd_total")
     assert "401" in s.get("pool.status").raw_excerpt
 
 
@@ -87,3 +95,10 @@ def test_api_key_header_and_disk_cache(tmp_path):
     cg.get("/x")
     assert seen == ["secret-key"]  # second call served from cache
     assert "secret-key" not in "".join(p.read_text() for p in tmp_path.iterdir())
+
+
+def test_owner_lookup_failure_keeps_top10_only():
+    _, s = build(failing=("getMultipleAccounts",))
+    assert s.value("holders.top10_share_pct") == 62.0
+    assert not s.has("holders.top10_share_excl_programs_pct")
+    assert s.value("holders.owners.status") == "unavailable"

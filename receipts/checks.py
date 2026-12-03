@@ -74,29 +74,55 @@ def top10_concentration(s: EvidenceStore) -> Check:
         return _unknown("top10", t, k)
     v = s.value(k[0])
     st = PASS if v < 30 else WARN if v < 50 else FAIL
-    return Check("top10", t, st, f"Top 10 token accounts hold {v:.1f}% of supply (may include pools/exchanges).", k)
+    txt = f"Top 10 token accounts (incl. pools/exchanges/vesting) hold {v:.1f}% of supply"
+    ex = "holders.top10_share_excl_programs_pct"
+    if s.has(ex):
+        k.append(ex)
+        txt += (f"; {s.value(ex):.1f}% excluding {s.value('holders.top10_program_owned_count')} "
+                "program-owned (PDA) accounts. Status uses the full figure")
+    return Check("top10", t, st, txt + ".", k)
+
+
+# Thresholds (documented in README "Checks").
+LIQ_PASS_USD = 5_000_000  # deep enough in absolute terms, ratio ignored
+LIQ_THIN_USD = 1_000_000  # at or above this, a low ratio is a warning, not a failure
+
+
+def _liq_key(s: EvidenceStore) -> str | None:
+    return next((x for x in ("onchain.liquidity_usd_total", "pool.liquidity_usd_sum") if s.has(x)), None)
 
 
 def liquidity_fdv(s: EvidenceStore) -> Check:
     t = "Liquidity / FDV"
-    liq_k = next((x for x in ("onchain.liquidity_usd", "pool.liquidity_usd") if s.has(x)), None)
+    liq_k = _liq_key(s)
     fdv_k = next((x for x in ("coingecko.fdv_usd", "onchain.fdv_usd") if s.has(x)), None)
     if not liq_k or not fdv_k or not s.value(fdv_k):
-        return _unknown("liq_fdv", t, [liq_k or "onchain.liquidity_usd", fdv_k or "coingecko.fdv_usd"])
-    r = s.value(liq_k) / s.value(fdv_k) * 100
-    st = FAIL if r < 1 else WARN if r < 5 else PASS
-    return Check("liq_fdv", t, st, f"Liquidity is {r:.2f}% of FDV.", [liq_k, fdv_k])
+        return _unknown("liq_fdv", t, [liq_k or "onchain.liquidity_usd_total", fdv_k or "coingecko.fdv_usd"])
+    liq = s.value(liq_k)
+    r = liq / s.value(fdv_k) * 100
+    if liq >= LIQ_PASS_USD:
+        st = PASS
+    elif r >= 5:
+        st = PASS
+    elif r >= 1 or liq >= LIQ_THIN_USD:
+        st = WARN
+    else:
+        st = FAIL
+    note = f" (total across pools, ${liq:,.0f})"
+    return Check("liq_fdv", t, st, f"Liquidity is {r:.2f}% of FDV{note}.", [liq_k, fdv_k])
 
 
 def volume_liquidity(s: EvidenceStore) -> Check:
-    t = "24h volume / liquidity"
-    vol_k = next((x for x in ("coingecko.volume_24h_usd", "pool.volume_24h_usd") if s.has(x)), None)
-    liq_k = next((x for x in ("onchain.liquidity_usd", "pool.liquidity_usd") if s.has(x)), None)
-    if not vol_k or not liq_k or not s.value(liq_k):
-        return _unknown("vol_liq", t, [vol_k or "coingecko.volume_24h_usd", liq_k or "onchain.liquidity_usd"])
-    r = s.value(vol_k) / s.value(liq_k)
+    """On-chain DEX volume over the same pools as the liquidity sum; CoinGecko's CEX+DEX volume is not used."""
+    t = "24h DEX volume / DEX liquidity"
+    k = ["pool.volume_24h_usd_sum", "pool.liquidity_usd_sum"]
+    if not all(s.has(x) for x in k) or not s.value(k[1]):
+        return _unknown("vol_liq", t, k)
+    r = s.value(k[0]) / s.value(k[1])
     st = FAIL if r > 10 else WARN if r > 3 else PASS
-    return Check("vol_liq", t, st, f"24h volume is {r:.2f}x liquidity (very high turnover can mean wash trading).", [vol_k, liq_k])
+    return Check("vol_liq", t, st,
+                 f"24h on-chain volume is {r:.2f}x the liquidity of the same {s.value('pool.count')} pools "
+                 "(very high turnover can mean wash trading).", k)
 
 
 def price_divergence(s: EvidenceStore) -> Check:

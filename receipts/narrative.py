@@ -52,7 +52,10 @@ def template(store: EvidenceStore, checks: list[Check]) -> str:
     head = f"{name} ({str(sym).upper()})" if name else "This token"
     facts = []
     for key, label in [("coingecko.price_usd", "price"), ("coingecko.market_cap_usd", "market cap"),
-                       ("coingecko.fdv_usd", "FDV"), ("onchain.liquidity_usd", "pool liquidity")]:
+                       ("coingecko.fdv_usd", "FDV"), ("onchain.liquidity_usd_total", "total liquidity"),
+                       ("pool.liquidity_usd_sum", "liquidity in sampled pools")]:
+        if key == "pool.liquidity_usd_sum" and store.has("onchain.liquidity_usd_total"):
+            continue
         if store.has(key):
             facts.append(f"{label} {_usd(store.value(key))}")
     parts = [f"{head}: " + (", ".join(facts) if facts else "no market data available") + "."]
