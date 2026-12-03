@@ -34,10 +34,20 @@ Environment variables (all optional, never printed or cached):
 
 | variable | effect |
 |---|---|
-| `COINGECKO_API_KEY` | sent as `x-cg-demo-api-key`; the on-chain (GeckoTerminal) endpoints need it |
+| `COINGECKO_API_KEY` | see Configuration; the on-chain (GeckoTerminal) endpoints need it |
 | `SOLANA_RPC_URL` | RPC endpoint, default `https://api.mainnet-beta.solana.com` |
 | `ANTHROPIC_API_KEY` | enables the LLM narrative (model `claude-haiku-5-5`); otherwise a template is used |
 | `RECEIPTS_CACHE_DIR` | disk cache directory for upstream responses |
+
+## Configuration
+
+Read from environment variables only (never printed, logged or cached; the key is sent as a header and is not part of any URL, evidence record or cache file):
+
+| variable | meaning |
+|---|---|
+| `COINGECKO_API_KEY` | CoinGecko API key (optional; needed for on-chain endpoints) |
+| `COINGECKO_API_PLAN` | `pro` or `demo` (default `demo`). `pro` uses `https://pro-api.coingecko.com/api/v3` with header `x-cg-pro-api-key`; `demo` uses `https://api.coingecko.com/api/v3` with `x-cg-demo-api-key` |
+| `SOLANA_RPC_URL` | Solana JSON-RPC endpoint (default: public mainnet-beta) |
 
 ## How we use the CoinGecko API
 
