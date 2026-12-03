@@ -33,7 +33,7 @@ def _e(x) -> str:
 def render(rep: Report) -> str:
     ev = {e.key: e for e in rep.evidence}
     o = [f"<h2>{_e(rep.mint or rep.query)}</h2>",
-         f"<p><strong>Score: {_e(rep.score if rep.score is not None else 'n/a')}/100</strong></p>",
+         f"<p><strong>Score: {_e(rep.score if rep.score is not None else 'n/a')}/100</strong> ({_e(rep.assessed)} checks assessed)</p>",
          f"<p>{_e(rep.narrative)} <small>(narrative: {_e(rep.narrative_source)})</small></p>",
          "<h3>Checks</h3><ul>"]
     for c in rep.checks:

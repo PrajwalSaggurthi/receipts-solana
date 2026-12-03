@@ -20,9 +20,13 @@ class Report:
     checks: list[Check]
     evidence: list[Evidence]
 
+    @property
+    def assessed(self) -> str:
+        return f"{sum(c.status != 'unknown' for c in self.checks)} of {len(self.checks)}"
+
     def to_dict(self) -> dict:
         return {"query": self.query, "mint": self.mint, "generated_at": self.generated_at,
-                "score": self.score, "narrative": self.narrative,
+                "score": self.score, "checks_assessed": self.assessed, "narrative": self.narrative,
                 "narrative_source": self.narrative_source,
                 "checks": [c.to_dict() for c in self.checks],
                 "evidence": [e.to_dict() for e in self.evidence]}
@@ -31,6 +35,7 @@ class Report:
         ev = {e.key: e for e in self.evidence}
         out = [f"# Receipts report: {self.mint or self.query}", "",
                f"Score: {self.score if self.score is not None else 'n/a'}/100 "
+               f"({self.assessed} checks assessed; unavailable data is not scored) "
                f"(generated {self.generated_at})", "", self.narrative,
                f"_(narrative: {self.narrative_source})_", "", "## Checks", ""]
         for c in self.checks:
