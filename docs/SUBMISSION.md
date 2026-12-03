@@ -31,6 +31,6 @@ These feed four checks: mint authority, freeze authority, risky Token-2022 exten
 - The pool endpoint docs describe `reserve_in_usd` only as "Total reserve in USD"; the token endpoint's note that `total_reserve_in_usd` counts only the requested token explained why it differs from our pool sum. Stating this on the pool page would help.
 
 ## Links
-- GitHub: <GitHub link>
+- GitHub: https://github.com/PrajwalSaggurthi/receipts-solana
 - Demo video: <video link>
 - X handle: <X handle>
