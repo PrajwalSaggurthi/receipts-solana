@@ -5,7 +5,6 @@ import json
 import os
 import sys
 
-from .collect import MINT_RE
 from .http import Http
 from .report import build_report
 

@@ -1,0 +1,22 @@
+{
+ "id": "demo-coin",
+ "symbol": "demo",
+ "name": "Demo Coin",
+ "platforms": {
+  "solana": "So11111111111111111111111111111111111111112"
+ },
+ "market_data": {
+  "current_price": {
+   "usd": 0.01
+  },
+  "market_cap": {
+   "usd": 4000000
+  },
+  "fully_diluted_valuation": {
+   "usd": 10000000
+  },
+  "total_volume": {
+   "usd": 800000
+  }
+ }
+}

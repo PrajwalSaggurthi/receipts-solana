@@ -1,0 +1,95 @@
+{
+ "jsonrpc": "2.0",
+ "id": 1,
+ "result": {
+  "context": {
+   "slot": 1
+  },
+  "value": [
+   {
+    "address": "Holder0",
+    "amount": "200000000000000",
+    "decimals": 6,
+    "uiAmount": 200000000.0,
+    "uiAmountString": "200000000"
+   },
+   {
+    "address": "Holder1",
+    "amount": "100000000000000",
+    "decimals": 6,
+    "uiAmount": 100000000.0,
+    "uiAmountString": "100000000"
+   },
+   {
+    "address": "Holder2",
+    "amount": "80000000000000",
+    "decimals": 6,
+    "uiAmount": 80000000.0,
+    "uiAmountString": "80000000"
+   },
+   {
+    "address": "Holder3",
+    "amount": "60000000000000",
+    "decimals": 6,
+    "uiAmount": 60000000.0,
+    "uiAmountString": "60000000"
+   },
+   {
+    "address": "Holder4",
+    "amount": "50000000000000",
+    "decimals": 6,
+    "uiAmount": 50000000.0,
+    "uiAmountString": "50000000"
+   },
+   {
+    "address": "Holder5",
+    "amount": "40000000000000",
+    "decimals": 6,
+    "uiAmount": 40000000.0,
+    "uiAmountString": "40000000"
+   },
+   {
+    "address": "Holder6",
+    "amount": "30000000000000",
+    "decimals": 6,
+    "uiAmount": 30000000.0,
+    "uiAmountString": "30000000"
+   },
+   {
+    "address": "Holder7",
+    "amount": "25000000000000",
+    "decimals": 6,
+    "uiAmount": 25000000.0,
+    "uiAmountString": "25000000"
+   },
+   {
+    "address": "Holder8",
+    "amount": "20000000000000",
+    "decimals": 6,
+    "uiAmount": 20000000.0,
+    "uiAmountString": "20000000"
+   },
+   {
+    "address": "Holder9",
+    "amount": "15000000000000",
+    "decimals": 6,
+    "uiAmount": 15000000.0,
+    "uiAmountString": "15000000"
+   },
+   {
+    "address": "Holder10",
+    "amount": "10000000000000",
+    "decimals": 6,
+    "uiAmount": 10000000.0,
+    "uiAmountString": "10000000"
+   },
+   {
+    "address": "Holder11",
+    "amount": "5000000000000",
+    "decimals": 6,
+    "uiAmount": 5000000.0,
+    "uiAmountString": "5000000"
+   }
+  ]
+ }
+}

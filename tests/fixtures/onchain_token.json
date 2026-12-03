@@ -1,0 +1,14 @@
+{
+ "data": {
+  "id": "solana_So11111111111111111111111111111111111111112",
+  "type": "token",
+  "attributes": {
+   "address": "So11111111111111111111111111111111111111112",
+   "name": "Demo Coin",
+   "symbol": "DEMO",
+   "price_usd": "0.0125",
+   "fdv_usd": "12500000",
+   "total_reserve_in_usd": "50000.5"
+  }
+ }
+}

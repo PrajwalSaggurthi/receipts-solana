@@ -1,0 +1,44 @@
+{
+ "jsonrpc": "2.0",
+ "id": 1,
+ "result": {
+  "context": {
+   "slot": 1
+  },
+  "value": {
+   "owner": "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb",
+   "data": {
+    "program": "spl-token-2022",
+    "space": 82,
+    "parsed": {
+     "type": "mint",
+     "info": {
+      "decimals": 6,
+      "isInitialized": true,
+      "supply": "1000000000000000",
+      "mintAuthority": null,
+      "freezeAuthority": null,
+      "extensions": [
+       {
+        "extension": "permanentDelegate",
+        "state": {
+         "delegate": "Dlg1"
+        }
+       },
+       {
+        "extension": "transferFeeConfig",
+        "state": {
+         "newerTransferFee": {
+          "epoch": 5,
+          "transferFeeBasisPoints": 250,
+          "maximumFee": 1000
+         }
+        }
+       }
+      ]
+     }
+    }
+   }
+  }
+ }
+}

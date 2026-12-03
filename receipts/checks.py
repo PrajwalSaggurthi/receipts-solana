@@ -111,7 +111,7 @@ def price_divergence(s: EvidenceStore) -> Check:
 
 def pool_age(s: EvidenceStore) -> Check:
     k = ["pool.age_days"]
-    t = f"Pool older than {MIN_POOL_AGE_DAYS} days"
+    t = "Pool age"
     if not s.has(k[0]):
         return _unknown("pool_age", t, k)
     v = s.value(k[0])

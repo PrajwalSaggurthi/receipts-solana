@@ -5,7 +5,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-MAX_EXCERPT = 400
+MAX_EXCERPT = 1200
 
 
 @dataclass(frozen=True)
