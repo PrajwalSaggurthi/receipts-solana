@@ -69,7 +69,6 @@ Base `https://api.coingecko.com/api/v3`; 429 responses are retried with backoff
 | Endpoint | Fields used (evidence keys) |
 |---|---|
 | `/coins/solana/contract/{mint}` | `id`, `name`, `symbol`, `market_data.current_price.usd` (`coingecko.price_usd`), `market_data.market_cap.usd`, `market_data.fully_diluted_valuation.usd` (`coingecko.fdv_usd`), `market_data.total_volume.usd` (`coingecko.volume_24h_usd`) |
-| `/onchain/networks/solana/tokens/{mint}` | `price_usd`, `fdv_usd`, `total_reserve_in_usd` (`onchain.liquidity_usd`) |
 | `/onchain/networks/solana/tokens/{mint}` | `total_reserve_in_usd` (`onchain.liquidity_usd_total`, token-level liquidity across all pools), `fdv_usd`, `price_usd` |
 | `/onchain/networks/solana/tokens/{mint}/pools` | **page 1 only (up to 20 pools, CoinGecko's default page size)**: sums of `reserve_in_usd` (`pool.liquidity_usd_sum`) and `volume_usd.h24` (`pool.volume_24h_usd_sum`) over those pools, `pool.count`, top pool's share (`pool.top_share_pct`); for the top pool: `base/quote_token_price_usd` (`pool.price_usd`), `pool_created_at` (`pool.age_days`), name |
 | `/coins/{id}` | only when a coin id is given: `platforms.solana` to resolve the mint |
@@ -102,9 +101,11 @@ fail=0) averaged over assessed checks, scaled to 100. Thresholds live in `receip
 | Token-2022 extensions | fail: `permanentDelegate`, `nonTransferable`; warn: `transferFeeConfig`, `transferHook`, `defaultAccountState`, `pausableConfig`, `confidentialTransferMint`, `mintCloseAuthority` | these let the issuer seize, block or tax transfers |
 | Top-10 holders | pass < 30%, warn < 50%, fail >= 50% of supply, using `holders.top10_share_pct` | concentration risk. Counts token accounts, incl. pools/exchanges/vesting; the excl.-programs figure is shown next to it but does not change the status |
 | Liquidity / FDV | liquidity = token-level total across pools (`onchain.liquidity_usd_total`; falls back to the pool sum). Pass if >= $5M regardless of ratio, or ratio >= 5%. Otherwise warn if ratio >= 1% or liquidity >= $1M; fail only if ratio < 1% and liquidity < $1M | a large cap cannot be judged by ratio alone, but very thin liquidity against a big FDV is exit risk |
-| 24h DEX volume / DEX liquidity | `pool.volume_24h_usd_sum` / `pool.liquidity_usd_sum` over the same pools (page 1). Pass <= 3x, warn <= 10x, fail > 10x | like with like: on-chain volume vs on-chain liquidity. CoinGecko's aggregated CEX+DEX volume (`coingecko.volume_24h_usd`) is shown as evidence but never divided by DEX liquidity. Very high turnover can mean wash trading |
+| 24h DEX volume / DEX liquidity | `pool.volume_24h_usd_sum` / `pool.liquidity_usd_sum` over the same pools (page 1). Pass <= 3x, warn <= 10x, fail > 10x | like with like: on-chain volume vs on-chain liquidity, both pool totals (the pool's `reserve_in_usd`, not one token's side). CoinGecko's aggregated CEX+DEX volume (`coingecko.volume_24h_usd`) is shown as evidence but never divided by DEX liquidity. Very high turnover can mean wash trading |
 | CoinGecko price vs pool price | pass <= 2%, warn <= 10%, fail > 10% difference | a big gap means a stale or manipulated pool |
 | Pool age | fail < 7 days, warn < 30 days, pass otherwise (top pool) | brand-new pools are where rugs happen |
+
+Why two liquidity numbers differ: CoinGecko documents `total_reserve_in_usd` as the reserve of the requested token only across all its pools, "not both tokens in a pair" ([Token Data by Token Address](https://docs.coingecko.com/reference/token-data-contract-address)). The pool `reserve_in_usd` is the pool total ([Top Pools by Token Address](https://docs.coingecko.com/reference/top-pools-contract-address)), so it also includes the quote-token side (that page does not spell this out). Its page-1 sum can therefore exceed the token-level figure (e.g. Jellykit $130,330 vs $35,858). Liquidity / FDV uses the token-level figure; the volume check uses pool totals on both sides of its ratio.
 
 ## Limitations
 
